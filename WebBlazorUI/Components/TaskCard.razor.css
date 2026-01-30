@@ -1,0 +1,42 @@
+.tc-card {
+    padding: 12px;
+    width: 100%;
+}
+
+.tc-inner-card{
+    width: 100%;
+    min-height: 240px;
+    max-height: 350px;  
+    display: flex;
+}
+
+.tc-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: auto;
+}
+
+.tc-title {
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tc-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    opacity: .85;
+}
+
+.tc-buttons {
+    display: flex;
+    flex-direction: row;
+    justify-content: end;
+    gap: 10px;
+    margin-top: auto;
+}

@@ -1,0 +1,98 @@
+@using Microsoft.FluentUI.AspNetCore.Components
+@using WebBlazorUI.Models
+@implements IDialogContentComponent<EditTaskDialogContent>
+
+<FluentDialog Modal="true" TrapFocus="true">
+    <FluentDialogHeader>
+        @if (Content.IsTaskCreation)
+        {
+            <p Typography="Typography.Title3">🆕| Create Task!</p>
+        }
+        else
+        {
+            <p Typography="Typography.Title3">✍️| Edit Task</p>
+        }
+    </FluentDialogHeader>
+
+    <FluentDialogBody>
+
+        <FluentStack Orientation="Orientation.Vertical" Style="padding: 10px">
+            <FluentTextArea Label="Title" @bind-Value="_model.Title" Maxlength="200" style="width: 80%;"/>
+            <FluentTextArea Resize="TextAreaResize.Vertical" Label="Description" @bind-Value="_model.Description"
+                            Rows="4" style="width: 80%; max-width: 80%"/>
+            <FluentDatePicker @bind-Value="_model.DueDate" />
+            <FluentSelect
+                Items="Enum.GetNames(typeof(TaskCardStatus)).ToList()"
+                OptionText="@(i => i)"
+                OptionValue="@(i => i)"
+                @bind-Value="TaskStatusStr"
+                OptionDisabled="@(i =>
+                                {
+                                    if(Enum.TryParse<TaskCardStatus>(i, out var res))
+                                        if (Content.IsTaskCreation)
+                                            if (res == TaskCardStatus.Created)
+                                                return false;
+                                            else
+                                                return true;
+                                        else
+                                            return false;
+
+                                    return false;
+                                }
+                )"
+                />
+        </FluentStack>
+    </FluentDialogBody>
+
+    <FluentDialogFooter>
+        <FluentStack Orientation="Orientation.Horizontal" HorizontalAlignment="HorizontalAlignment.End"
+                     Style="gap: 8px;">
+            <FluentButton Appearance="Appearance.Outline" OnClick="CancelAsync">Cancel</FluentButton>
+            <FluentButton Appearance="Appearance.Accent" OnClick="SaveAsync"
+                          Disabled="@string.IsNullOrWhiteSpace(_model.Title)">
+                @(Content.IsTaskCreation ? "Create" : "Save")
+            </FluentButton>
+        </FluentStack>
+    </FluentDialogFooter>
+</FluentDialog>
+
+@code {
+
+    [Parameter] public EditTaskDialogContent Content { get; set; } = default!;
+
+    [CascadingParameter] public FluentDialog? Dialog { get; set; }
+
+    private TaskCardEditModel _model = new();
+
+    protected override void OnParametersSet()
+    {
+        _model = new TaskCardEditModel
+        {
+            PublicId = Content.TaskCardDto.PublicId,
+            Title = Content.TaskCardDto.Title,
+            Description = Content.TaskCardDto.Description,
+            Status = Content.TaskCardDto.Status,
+            RowVersion = Content.TaskCardDto.RowVersion,
+            DueDate = Content.TaskCardDto.DueDate
+        };
+    }
+
+    private string TaskStatusStr
+    {
+        get => _model!.Status.ToString();
+        set
+        {
+            if (Enum.TryParse<TaskCardStatus>(value, out var s))
+                _model!.Status = s;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        await Dialog!.CloseAsync(DialogResult.Ok(_model));
+    }
+
+    private async Task CancelAsync() => await Dialog!.CloseAsync();
+
+
+}

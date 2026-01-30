@@ -1,0 +1,32 @@
+@using WebBlazorUI.Models
+@using Microsoft.FluentUI.AspNetCore.Components
+
+
+<FluentCard Style="width: 340px; height: 60vh; display:flex; flex-direction:column; background-color: #f4f4f4">
+        <h3 Typography="Typography.Title3">@Title</h3>
+
+        <div style="flex:1; overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column; gap:12px;">
+        @if (Items is null)
+        {
+            <p Typography="Typography.Caption">No items</p>
+        }
+        else if (Items?.Count > 0)
+        {
+            @foreach (var item in Items)
+            {
+                <TaskCard Item="item" OnDelete="OnDelete" OnEdit="OnEdit" />
+            }
+        }
+        else
+        {
+            <FluentProgressRing/>
+        }
+        </div>
+</FluentCard>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public List<TaskCardDto> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<TaskCardDto, Task> OnDelete { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TaskCardDto, Task> OnEdit { get; set; } = default!;
+}

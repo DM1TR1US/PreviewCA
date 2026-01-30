@@ -1,0 +1,174 @@
+@page "/board"
+@using Microsoft.FluentUI.AspNetCore.Components
+@using WebBlazorUI.Components
+@using WebBlazorUI.Models
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+@inject IDialogService DialogService
+@inject Services.TaskCardApi Api
+@inject IToastService ToastService
+
+<FluentStack Orientation="Orientation.Vertical" Style="gap: 12px; padding: 16px;">
+    <h3 Typography="Typography.Title2">Task Board</h3>
+    <FluentButton Appearance="Appearance.Outline" OnClick="CreateTask">
+        <FluentIcon Value="@(new Icons.Regular.Size24.AddCircle())" Color="@Color.Success" Slot="start" />
+        Create
+    </FluentButton>
+
+    @if (_loading)
+    {
+        <FluentProgressRing/>
+    }
+    else if (_error is not null)
+    {
+        <FluentMessageBar Intent="MessageIntent.Error">
+            @_error
+        </FluentMessageBar>
+    }
+    else
+    {
+        <FluentStack Orientation="Orientation.Horizontal"
+                     Style="gap: 12px; overflow-x: auto; align-items: flex-start;">
+        
+                @foreach (var status in _columnStatuses)
+                {
+                    _byStatus.TryGetValue(status, out var items);
+
+                    <BoardColumn Title="@GetColumnTitle(status)"
+                                 Items="@(items)"
+                                 OnEdit="EditAsync"
+                                 OnDelete="DeleteAsync"/>
+                }
+        </FluentStack>
+    }
+</FluentStack>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+
+    private IReadOnlyList<TaskCardDto> _all = Array.Empty<TaskCardDto>();
+    private Dictionary<TaskCardStatus, List<TaskCardDto>> _byStatus = new();
+
+    private readonly TaskCardStatus[] _columnStatuses =
+        Enum.GetValues<TaskCardStatus>().OrderBy(x => (int)x).ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _all = await Api.GetAllTaskCardsAsync();
+
+            _byStatus = _all
+                .GroupBy(x => x.Status)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.DueDate).ToList());
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string GetColumnTitle(TaskCardStatus status) => status switch
+    {
+        TaskCardStatus.ToReview => "To review",
+        TaskCardStatus.InProgress => "In progress",
+        _ => status.ToString()
+    };
+
+    private async Task EditAsync(TaskCardDto dto)
+    {
+        var content = new EditTaskDialogContent(dto);
+        var dialog = await DialogService.ShowDialogAsync<EditTaskDialog>(content, new DialogParameters());
+        
+        var result = await dialog.Result;
+
+        if (result.Cancelled) return;
+
+        if (result.Data is not null)
+        {
+            try
+            {
+                var res = new UpdateTaskCardResultDto(false, false, "");
+
+                if (result.Data is TaskCardEditModel taskCardEditModel)
+                    res = await Api.UpdateTaskCardAsync(taskCardEditModel);
+
+                if (res.Success)
+                    ToastService.ShowSuccess($"Task updated.");
+                else if (res is { Success: false, ConcurrencyFailure: true })
+                    ToastService.ShowWarning($"Concurrency error occured. Try again.");
+                else if (res is { Success: false, ConcurrencyFailure: false })
+                    ToastService.ShowError($"Error occured: {res.ErrorMessage}.");
+
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ToastService.ShowError($"Unexpected error: {ex.Message}.");
+            }
+        }
+    }
+
+    private async Task DeleteAsync(TaskCardDto dto)
+    {
+        try
+        {
+            await Api.DeleteTaskCardAsync(dto.PublicId);
+
+            ToastService.ShowSuccess($"Task removed. ({dto.PublicId})");
+            await ReloadAsync();
+        }
+        catch (Exception e)
+        {
+            ToastService.ShowError($"Delete failed: {e.Message}");
+            throw;
+        }
+    }
+
+    private async Task CreateTask()
+    {
+        var model = new TaskCardDto(
+            Guid.Empty,
+            String.Empty, 
+            null,
+            null,
+            TaskCardStatus.Created,
+            String.Empty);
+        
+        var content = new EditTaskDialogContent(model, true);
+        var dialog = await DialogService.ShowDialogAsync<EditTaskDialog>(content, new DialogParameters());
+        
+        var res = await dialog.Result;
+
+        if (res.Cancelled) return;
+
+        if (res.Data is not null && res.Data is TaskCardEditModel taskCardEditModel)
+        {
+            
+            try
+            {
+                var apiRes = await Api.CreateTaskAsync(taskCardEditModel);
+                ToastService.ShowSuccess($"Task created: {apiRes}");
+            }
+            catch (Exception ex)
+            {
+                ToastService.ShowError($"Creation failed: {ex.Message}");
+            }
+
+            await ReloadAsync();
+        }
+    }
+
+}

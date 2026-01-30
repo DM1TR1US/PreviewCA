@@ -1,0 +1,40 @@
+@using Microsoft.FluentUI.AspNetCore.Components
+@using Microsoft.FluentUI.AspNetCore.Components.Extensions
+@using WebBlazorUI.Models
+
+<div class="tc-card">
+    <FluentCard Class="tc-inner-card">
+        <div class="tc-body">
+            <p class="tc-title" Typography="Typography.Body1Strong">@Item.Title</p>
+
+            @if (!string.IsNullOrWhiteSpace(Item.Description))
+            {
+                <p class="tc-desc" Typography="Typography.Body2">@Item.Description</p>
+            }
+            else
+            {
+                <p class="tc-desc" style="color: #6c757d">🙊 Oops.... No description 🤷‍♂️</p>
+            }
+            
+            @if (Item.DueDate.HasValue)
+            {
+                <p>🔥DueDate: @Item.DueDate.ToDateOnly()</p>
+            }
+            
+            <div class="tc-buttons">
+                <FluentButton Appearance="Appearance.Outline" OnClick="EditAsync">Edit</FluentButton>
+                <FluentButton Appearance="Appearance.Accent" OnClick="DeleteAsync">Delete</FluentButton>
+            </div>
+        </div>
+    </FluentCard>
+</div>
+
+@code {
+    [Parameter] public TaskCardDto Item { get; set; } = default!;
+
+    [Parameter] public EventCallback<TaskCardDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<TaskCardDto> OnDelete { get; set; }
+
+    private Task EditAsync() => OnEdit.InvokeAsync(Item);
+    private Task DeleteAsync() => OnDelete.InvokeAsync(Item);
+}
